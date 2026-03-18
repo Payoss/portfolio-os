@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZERO ONE OS — Paul Annes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#08080c;--desk:#0a0a10;--win:#111118;--win2:#16161f;--win3:#1a1a25;
+--a:#7c5cfc;--a2:#a78bfa;--a3:#c084fc;--ag:rgba(124,92,252,.2);--as:rgba(124,92,252,.06);
+--g:#22c55e;--y:#eab308;--r:#ef4444;--cy:#06b6d4;--o:#f97316;
+--t:#f0f0f2;--t2:#a0a0b0;--t3:#5a5a70;--t4:#3a3a4a;
+--b:rgba(255,255,255,.06);--bh:rgba(124,92,252,.3);
+--fm:'JetBrains Mono',monospace;--fs:'Space Grotesk',sans-serif;--f:'Inter',sans-serif;
+--e:cubic-bezier(.16,1,.3,1);--bar:44px;
+}
+html,body{height:100%;overflow:hidden;font-family:var(--fm);background:#000;color:var(--t);-webkit-font-smoothing:antialiased}
+::selection{background:var(--a);color:#fff}
+
+/* ═══ BOOT ═══ */
+#boot{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;transition:opacity .6s;font-family:var(--fm)}
+#boot.off{opacity:0;pointer-events:none}
+/* CRT scanlines on boot */
+#boot::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.15) 2px,rgba(0,0,0,.15) 4px);pointer-events:none;z-index:1;animation:flicker 0.15s infinite}
+@keyframes flicker{0%,100%{opacity:.8}50%{opacity:1}}
+
+.boot-ascii{font-size:10px;line-height:1.2;color:var(--a);white-space:pre;margin-bottom:28px;opacity:0;text-align:center;letter-spacing:.05em}
+.boot-lines{max-width:640px;width:92%;font-size:11px;line-height:2;color:var(--t3);position:relative;z-index:2}
+.boot-line{opacity:0;transform:translateX(-8px)}.boot-line .ok{color:var(--g)}.boot-line .warn{color:var(--y)}.boot-line .hl{color:var(--a)}.boot-line .num{color:var(--cy)}
+.boot-bar-wrap{display:flex;align-items:center;gap:14px;margin-top:28px;opacity:0;position:relative;z-index:2}
+.boot-bar{width:280px;height:3px;background:var(--t4);border-radius:3px;overflow:hidden}
+.boot-fill{width:0;height:100%;background:linear-gradient(90deg,var(--a),var(--a3));border-radius:3px}
+.boot-pct{font-size:11px;color:var(--a);min-width:36px;text-align:right}
+.boot-msg{font-size:10px;color:var(--t4);margin-top:12px;opacity:0;letter-spacing:.06em;position:relative;z-index:2}
+
+/* ═══ DESKTOP ═══ */
+#desktop{position:fixed;inset:0;background:var(--desk);display:none;flex-direction:column}
+#desktop.on{display:flex}
+
+/* Wallpaper */
+.wp{position:absolute;inset:0;z-index:0;overflow:hidden}
+.wp canvas{width:100%;height:100%}
+/* Mesh gradient blobs */
+.wp .blob{position:absolute;border-radius:50%;filter:blur(120px);opacity:.07;will-change:transform}
+.wp .blob:nth-child(2){width:600px;height:600px;background:var(--a);top:-10%;left:-5%;animation:bf 30s ease-in-out infinite}
+.wp .blob:nth-child(3){width:500px;height:500px;background:var(--a3);top:50%;right:-10%;animation:bf 24s ease-in-out infinite reverse}
+.wp .blob:nth-child(4){width:400px;height:400px;background:#6366f1;bottom:0;left:40%;animation:bf 20s ease-in-out infinite 5s}
+@keyframes bf{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(60px,-40px) scale(1.1)}66%{transform:translate(-40px,50px) scale(.9)}}
+
+/* CRT scanlines on desktop (very subtle) */
+.crt{position:fixed;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.04) 3px,rgba(0,0,0,.04) 4px);opacity:.5}
+
+/* ═══ ICONS ═══ */
+.icons{position:relative;z-index:1;padding:16px;display:grid;grid-template-columns:repeat(auto-fill,88px);grid-auto-rows:88px;gap:4px;align-content:start;flex:1}
+.icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;border-radius:10px;cursor:pointer;transition:all .15s;user-select:none}
+.icon:hover{background:rgba(124,92,252,.08)}
+.icon.selected{background:rgba(124,92,252,.15);outline:1px solid var(--bh)}
+.icon:active{transform:scale(.93)}
+.icon .ic{font-size:34px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.icon .lb{font-size:10px;color:var(--t2);font-weight:500;line-height:1.2;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.9);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ═══ TASKBAR ═══ */
+.bar{position:relative;z-index:50;height:var(--bar);background:rgba(8,8,14,.94);backdrop-filter:blur(28px) saturate(1.4);border-top:1px solid var(--b);display:flex;align-items:center;padding:0 12px;gap:6px}
+
+.bar-start{display:flex;align-items:center;gap:8px;padding:5px 14px;border-radius:8px;cursor:pointer;transition:all .2s;font-size:12px;font-weight:700;color:var(--a);position:relative}
+.bar-start:hover{background:var(--as)}
+.bar-start .dot{width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 10px var(--ag);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.4)}}
+
+.bar-sep{width:1px;height:22px;background:var(--b)}
+.bar-apps{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.bar-apps::-webkit-scrollbar{display:none}
+.bar-app{padding:5px 12px;border-radius:6px;font-size:10px;font-weight:600;color:var(--t3);cursor:pointer;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:5px;position:relative}
+.bar-app:hover{background:rgba(255,255,255,.04);color:var(--t2)}
+.bar-app.active{color:var(--a)}
+.bar-app.active::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:16px;height:2px;background:var(--a);border-radius:2px}
+
+.bar-r{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:11px;color:var(--t3)}
+.bar-r .ico{font-size:13px;cursor:pointer;transition:color .2s}
+.bar-r .ico:hover{color:var(--t2)}
+
+/* ═══ START MENU ═══ */
+.start-menu{position:absolute;bottom:calc(var(--bar) + 8px);left:12px;width:280px;background:rgba(14,14,22,.96);backdrop-filter:blur(28px);border:1px solid var(--b);border-radius:14px;padding:12px;z-index:60;display:none;animation:menuIn .25s var(--e)}
+.start-menu.open{display:block}
+@keyframes menuIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.sm-header{padding:12px;margin-bottom:8px}
+.sm-header h3{font-family:var(--fs);font-size:15px;font-weight:700;letter-spacing:-.03em}
+.sm-header p{font-size:10px;color:var(--t3);margin-top:2px}
+.sm-sep{height:1px;background:var(--b);margin:6px 0}
+.sm-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;transition:all .15s;font-size:12px;font-weight:500;color:var(--t2)}
+.sm-item:hover{background:var(--as);color:var(--t)}
+.sm-item .smi{font-size:18px}
+.sm-footer{padding:8px 12px;margin-top:6px}
+.sm-footer p{font-size:9px;color:var(--t4);text-align:center}
+
+/* ═══ CONTEXT MENU ═══ */
+.ctx{position:absolute;width:200px;background:rgba(14,14,22,.96);backdrop-filter:blur(28px);border:1px solid var(--b);border-radius:10px;padding:6px;z-index:70;display:none;animation:menuIn .15s var(--e)}
+.ctx.open{display:block}
+.ctx-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:6px;cursor:pointer;transition:all .12s;font-size:11px;color:var(--t2)}
+.ctx-item:hover{background:var(--as);color:var(--t)}
+.ctx-item .ci{font-size:14px}
+.ctx-sep{height:1px;background:var(--b);margin:4px 0}
+
+/* ═══ NOTIFICATION ═══ */
+.notif{position:fixed;top:16px;right:16px;padding:12px 18px;background:rgba(14,14,22,.94);backdrop-filter:blur(20px);border:1px solid var(--b);border-radius:12px;font-size:12px;color:var(--t2);z-index:80;display:flex;align-items:center;gap:8px;transform:translateX(120%);transition:transform .4s var(--e);pointer-events:none}
+.notif.show{transform:translateX(0)}
+.notif .ni{font-size:16px}
+
+/* ═══ WINDOW ═══ */
+.window{position:absolute;background:var(--win);border:1px solid var(--b);border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,.4),0 0 0 0 transparent;display:none;flex-direction:column;overflow:hidden;min-width:280px;min-height:180px;z-index:10;transition:box-shadow .3s}
+.window.open{display:flex;animation:winOpen .35s var(--e)}
+.window.focused{z-index:20;box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px var(--bh)}
+.window.maximized{top:0!important;left:0!important;width:100%!important;height:calc(100% - var(--bar))!important;border-radius:0}
+.window.minimizing{animation:winMin .3s var(--e) forwards}
+
+@keyframes winOpen{from{opacity:0;transform:scale(.9) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes winMin{to{opacity:0;transform:scale(.4) translateY(100px)}}
+
+.win-bar{display:flex;align-items:center;padding:0 14px;height:38px;background:var(--win2);border-bottom:1px solid var(--b);cursor:grab;user-select:none;flex-shrink:0}
+.win-bar:active{cursor:grabbing}
+.win-dots{display:flex;gap:7px;margin-right:12px}
+.win-dot{width:12px;height:12px;border-radius:50%;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;font-size:7px;color:transparent}
+.win-dot:hover{transform:scale(1.15)}.win-dot:hover{color:rgba(0,0,0,.6)}
+.win-dot.red{background:#ff5f57}.win-dot.yel{background:#ffbd2e}.win-dot.grn{background:#28c840}
+.win-title{font-size:11px;font-weight:600;color:var(--t4);flex:1;text-align:center;pointer-events:none}
+.win-body{flex:1;overflow-y:auto;padding:22px;scrollbar-width:thin;scrollbar-color:var(--t4) transparent}
+.win-body::-webkit-scrollbar{width:5px}.win-body::-webkit-scrollbar-thumb{background:var(--t4);border-radius:3px}
+
+/* ═══ CONTENT ═══ */
+.wc h1{font-family:var(--fs);font-size:28px;font-weight:700;letter-spacing:-.04em;line-height:1.1;margin-bottom:14px}
+.wc h2{font-family:var(--fs);font-size:20px;font-weight:700;letter-spacing:-.03em;margin-bottom:10px}
+.wc h3{font-size:15px;font-weight:700;margin-bottom:6px}
+.wc p{font-family:var(--f);font-size:13px;color:var(--t2);line-height:1.8;margin-bottom:12px}
+.wc strong{color:var(--t);font-weight:600}
+.wc .gr{background:linear-gradient(135deg,var(--a),var(--a2),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.wc .tag{display:inline-block;font-family:var(--fm);font-size:9px;padding:3px 9px;border-radius:100px;background:var(--as);color:var(--a2);border:1px solid var(--b);margin:2px;transition:all .2s}
+.wc .tag:hover{background:var(--a);color:#fff;border-color:var(--a)}
+.wc .sep{height:1px;background:var(--b);margin:18px 0}
+.wc .stats{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
+.wc .stat{text-align:center;padding:14px 12px;border-radius:12px;background:var(--as);border:1px solid var(--b);flex:1;min-width:80px;transition:all .3s var(--e)}
+.wc .stat:hover{border-color:var(--bh);transform:translateY(-3px)}
+.wc .sn{font-family:var(--fm);font-size:26px;font-weight:800;color:var(--a)}
+.wc .sl{font-size:9px;color:var(--t3);margin-top:2px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.wc .codeblock{font-family:var(--fm);font-size:11px;line-height:1.9;background:rgba(0,0,0,.3);border:1px solid var(--b);border-radius:10px;padding:14px;margin:12px 0;overflow-x:auto}
+.wc .ck{color:var(--a)}.wc .cv{color:var(--g)}.wc .cc{color:var(--t4)}
+
+/* Project cards */
+.pc{padding:18px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid var(--b);margin-bottom:12px;transition:all .3s var(--e);cursor:default}
+.pc:hover{border-color:var(--bh);transform:translateX(6px);box-shadow:0 4px 20px rgba(124,92,252,.06)}
+.pc h3{font-family:var(--fs);font-size:16px;font-weight:700;letter-spacing:-.03em;margin-bottom:5px}
+.pc .metrics{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.pc .m{font-family:var(--fm);font-size:10px;color:var(--t3)}.pc .m b{color:var(--a);font-size:15px;display:block}
+
+/* Building floors */
+.fl{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.15);border:1px solid var(--b);margin-bottom:5px;transition:all .3s var(--e)}
+.fl:hover{border-color:var(--bh);background:rgba(124,92,252,.02);transform:translateX(6px)}
+.fl-l{font-size:9px;font-weight:800;color:var(--a);text-transform:uppercase;letter-spacing:.06em;min-width:65px}
+.fl-c{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:9px;padding:3px 9px;border-radius:100px;background:var(--as);border:1px solid var(--b);color:var(--t2);transition:all .2s;cursor:default}
+.chip:hover{background:var(--a);color:#fff;border-color:var(--a);transform:scale(1.06)}
+.chip em{font-style:normal;margin-right:2px}
+
+/* Skills grid */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sk{padding:14px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid var(--b);transition:all .3s var(--e)}
+.sk:hover{border-color:var(--bh);transform:translateY(-2px)}
+.sk .si{font-size:22px;margin-bottom:6px}
+.sk h3{font-size:13px;font-weight:700;margin-bottom:3px}
+.sk p{font-size:11px;color:var(--t3);line-height:1.5;margin-bottom:6px}
+
+/* Contact */
+.cl{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.clk{display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid var(--b);transition:all .3s var(--e);font-size:12px;font-weight:600;color:var(--t)}
+.clk:hover{border-color:var(--a);background:var(--as);transform:translateX(8px)}
+.clk svg{width:16px;height:16px;flex-shrink:0}
+
+/* Terminal */
+.term-wrap{display:flex;flex-direction:column;flex:1;overflow:hidden}
+.term-body{background:#0a0a0e;padding:14px;font-size:12px;line-height:1.9;flex:1;overflow-y:auto}
+.term-body::-webkit-scrollbar{width:4px}.term-body::-webkit-scrollbar-thumb{background:var(--t4);border-radius:2px}
+.term-in{display:flex;align-items:center;gap:0;padding:4px 14px 10px;background:#0a0a0e;flex-shrink:0}
+.term-in .pr{color:var(--g);white-space:nowrap}.term-in .pr2{color:var(--a);white-space:nowrap}
+.term-in input{background:none;border:none;outline:none;color:var(--t);font-family:var(--fm);font-size:12px;flex:1;caret-color:var(--a);margin-left:4px}
+
+/* Matrix rain overlay */
+#matrix{position:fixed;inset:0;z-index:9998;display:none;background:#000}
+#matrix canvas{display:block}
+#matrix.on{display:block}
+
+/* ═══ RESPONSIVE ═══ */
+@media(max-width:768px){
+.icons{grid-template-columns:repeat(auto-fill,78px);grid-auto-rows:78px;gap:2px;padding:12px 8px}
+.icon .ic{font-size:28px}
+.window{left:4px!important;right:4px!important;width:auto!important;top:8px!important;bottom:calc(var(--bar) + 8px)!important;height:auto!important;border-radius:10px}
+.sg{grid-template-columns:1fr}
+.wc .stats{flex-direction:column}
+.start-menu{width:calc(100% - 24px);left:12px;right:12px}
+}
+@media(max-width:480px){
+.bar-r .dt{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- BOOT -->
+<div id="boot">
+<pre class="boot-ascii">
+ _______ ______ _____   ____     ____  _   _ ______
+|__   __|  ____|  __ \ / __ \   / __ \| \ | |  ____|
+   | |  | |__  | |__) | |  | | | |  | |  \| | |__
+   | |  |  __| |  _  /| |  | | | |  | | . ` |  __|
+   | |  | |____| | \ \| |__| | | |__| | |\  | |____
+   |_|  |______|_|  \_\\____/   \____/|_| \_|______|
+</pre>
+<div class="boot-lines" id="bootLines">
+<div class="boot-line">[<span class="ok">BOOT</span>] ZERO ONE OS v4.1 — kernel loading</div>
+<div class="boot-line">[<span class="ok"> OK </span>] Initializing AI orchestration layer</div>
+<div class="boot-line">[<span class="ok"> OK </span>] Mounting agent registry — <span class="hl">38 agents</span> found</div>
+<div class="boot-line">[<span class="ok"> OK </span>] Activating shadows: LOKI · KRONOS · THOTH · HERMES</div>
+<div class="boot-line">[<span class="ok"> OK </span>] Connecting Hetzner CAX11 — <span class="num">157.90.113.18</span></div>
+<div class="boot-line">[<span class="ok"> OK </span>] PostgreSQL 16 + pgvector — schema: <span class="hl">memory</span></div>
+<div class="boot-line">[<span class="ok"> OK </span>] FalkorDB graph — <span class="num">130+ nodes</span> · <span class="num">600+ edges</span></div>
+<div class="boot-line">[<span class="ok"> OK </span>] Memory search: BM25 + ONNX hybrid vectors</div>
+<div class="boot-line">[<span class="ok"> OK </span>] Telegram bot: <span class="hl">polling active</span></div>
+<div class="boot-line">[<span class="warn">WARN</span>] Token budget monitoring enabled (KRONOS)</div>
+<div class="boot-line">[<span class="ok"> OK </span>] All <span class="num">8</span> floors operational — system ready</div>
+<div class="boot-line" style="margin-top:6px;color:var(--g)">Welcome, Visitor. Starting desktop environment...</div>
+</div>
+<div class="boot-bar-wrap"><div class="boot-bar"><div class="boot-fill" id="bootFill"></div></div><div class="boot-pct" id="bootPct">0%</div></div>
+<div class="boot-msg" id="bootMsg">Initializing...</div>
+</div>
+
+<!-- MATRIX OVERLAY -->
+<div id="matrix"><canvas id="mxCanvas"></canvas></div>
+
+<!-- DESKTOP -->
+<div id="desktop">
+<div class="wp">
+<canvas id="wpC"></canvas>
+<div class="blob"></div><div class="blob"></div><div class="blob"></div>
+</div>
+<div class="crt"></div>
+
+<!-- Icons -->
+<div class="icons" id="icons">
+<div class="icon" data-win="about"><div class="ic">👤</div><div class="lb">About Me</div></div>
+<div class="icon" data-win="skills"><div class="ic">⚡</div><div class="lb">Skills</div></div>
+<div class="icon" data-win="projects"><div class="ic">📂</div><div class="lb">Projects</div></div>
+<div class="icon" data-win="building"><div class="ic">🏢</div><div class="lb">ZERO ONE</div></div>
+<div class="icon" data-win="terminal"><div class="ic">🖥️</div><div class="lb">Terminal</div></div>
+<div class="icon" data-win="contact"><div class="ic">📡</div><div class="lb">Contact</div></div>
+</div>
+
+<!-- WINDOWS -->
+<!-- ABOUT -->
+<div class="window" id="win-about" style="width:600px;height:500px;top:50px;left:70px">
+<div class="win-bar" data-drag="about"><div class="win-dots"><div class="win-dot red" data-close="about">×</div><div class="win-dot yel" data-min="about">−</div><div class="win-dot grn" data-max="about">+</div></div><div class="win-title">About — paul.config</div></div>
+<div class="win-body wc">
+<h1>Paul <span class="gr">Annes</span></h1>
+<p style="font-size:14px;color:var(--a2);font-weight:600;margin-bottom:16px">AI Infrastructure Architect · Lyon, France</p>
+<div class="sep"></div>
+<p>I build <strong>autonomous AI infrastructure</strong> that runs your business on autopilot. Custom, documented, self-healing. No babysitting.</p>
+<p>With a <strong>Master's in Big Data & AI</strong>, I created <strong>Morpheus</strong> — a personal AI operating system with <strong>38 specialized agents</strong> across 8 floors. The same architecture I deploy for clients.</p>
+<p>My philosophy: <strong>act, don't ask</strong>. Build systems that think, not tools that wait.</p>
+<div class="codeblock"><span class="cc">// paul.config</span><br><span class="ck">location</span>  = <span class="cv">"Lyon, France"</span><br><span class="ck">focus</span>     = <span class="cv">"AI Infrastructure"</span><br><span class="ck">stack</span>     = <span class="cv">"Python · TypeScript · Claude"</span><br><span class="ck">agents</span>    = <span class="cv">38</span><br><span class="ck">available</span> = <span class="cv">true</span></div>
+<div class="stats"><div class="stat"><div class="sn">38</div><div class="sl">Agents</div></div><div class="stat"><div class="sn">8</div><div class="sl">Floors</div></div><div class="stat"><div class="sn">25</div><div class="sl">Skills</div></div><div class="stat"><div class="sn">24/7</div><div class="sl">Uptime</div></div></div>
+</div></div>
+
+<!-- SKILLS -->
+<div class="window" id="win-skills" style="width:560px;height:490px;top:70px;left:180px">
+<div class="win-bar" data-drag="skills"><div class="win-dots"><div class="win-dot red" data-close="skills">×</div><div class="win-dot yel" data-min="skills">−</div><div class="win-dot grn" data-max="skills">+</div></div><div class="win-title">Skills — /usr/expertise</div></div>
+<div class="win-body wc">
+<h1><span class="gr">Expertise</span></h1>
+<p>Full arsenal. Battle-tested on production systems.</p>
+<div class="sep"></div>
+<div class="sg">
+<div class="sk"><div class="si">🤖</div><h3>AI Agents</h3><p>Multi-agent orchestration, self-healing, memory graphs</p><div><span class="tag">Claude API</span><span class="tag">RAG</span><span class="tag">MCP</span><span class="tag">Tool Use</span></div></div>
+<div class="sk"><div class="si">⚡</div><h3>Automation</h3><p>End-to-end business process, zero manual steps</p><div><span class="tag">n8n</span><span class="tag">Make</span><span class="tag">Python</span><span class="tag">APIs</span></div></div>
+<div class="sk"><div class="si">🏗️</div><h3>Full-Stack</h3><p>React, Next.js, TypeScript, Python. Production-grade.</p><div><span class="tag">React</span><span class="tag">Next.js</span><span class="tag">TS</span><span class="tag">Tailwind</span></div></div>
+<div class="sk"><div class="si">🧠</div><h3>Prompt Eng.</h3><p>Production LLM systems. Few-shot, CoT, tool-use.</p><div><span class="tag">Claude</span><span class="tag">GPT-4</span><span class="tag">CoT</span></div></div>
+<div class="sk"><div class="si">☁️</div><h3>Cloud</h3><p>Deploy, CI/CD, crons, monitoring, self-healing.</p><div><span class="tag">Hetzner</span><span class="tag">Docker</span><span class="tag">Linux</span></div></div>
+<div class="sk"><div class="si">📊</div><h3>Data</h3><p>PostgreSQL, graph DBs, vector search, pipelines.</p><div><span class="tag">PostgreSQL</span><span class="tag">pgvector</span><span class="tag">Supabase</span></div></div>
+</div></div></div>
+
+<!-- PROJECTS -->
+<div class="window" id="win-projects" style="width:620px;height:520px;top:60px;left:250px">
+<div class="win-bar" data-drag="projects"><div class="win-dots"><div class="win-dot red" data-close="projects">×</div><div class="win-dot yel" data-min="projects">−</div><div class="win-dot grn" data-max="projects">+</div></div><div class="win-title">Projects — ~/shipped</div></div>
+<div class="win-body wc">
+<h1>Built, shipped, <span class="gr">running</span>.</h1>
+<p>Real systems in production. Live infrastructure.</p>
+<div class="sep"></div>
+<div class="pc"><h3>🧬 Morpheus — ZERO ONE</h3><p>Personal AI OS. <strong>38 agents</strong>, autonomous memory, self-healing pipelines, Telegram bot, cron orchestration on Hetzner 24/7.</p><div class="metrics"><div class="m"><b>38</b>Agents</div><div class="m"><b>8</b>Floors</div><div class="m"><b>25</b>Skills</div><div class="m"><b>24/7</b>Uptime</div></div><div style="margin-top:8px"><span class="tag">Python</span><span class="tag">Claude API</span><span class="tag">PostgreSQL</span><span class="tag">FalkorDB</span></div></div>
+<div class="pc"><h3>⚖️ Notomai</h3><p>Legal AI SaaS — auto notarial deeds. <strong>6 doc types</strong>, 85-92% compliance. 3-4h → 30 seconds.</p><div class="metrics"><div class="m"><b>6</b>Docs</div><div class="m"><b>88%</b>Comply</div><div class="m"><b>&lt;30s</b>Gen</div><div class="m"><b>3K+</b>Firms</div></div><div style="margin-top:8px"><span class="tag">Next.js</span><span class="tag">TypeScript</span><span class="tag">Supabase</span><span class="tag">Claude</span></div></div>
+<div class="pc"><h3>📈 mybuilding.dev</h3><p>Freelance CRM. AI scoring, <strong>Chrome extension</strong>, CRM pipeline, Telegram alerts.</p><div class="metrics"><div class="m"><b>AI</b>Score</div><div class="m"><b>CRM</b>Pipeline</div><div class="m"><b>Ext</b>Chrome</div><div class="m"><b>Live</b>Alerts</div></div><div style="margin-top:8px"><span class="tag">Chrome Ext</span><span class="tag">Supabase</span><span class="tag">Python API</span></div></div>
+</div></div>
+
+<!-- BUILDING -->
+<div class="window" id="win-building" style="width:640px;height:530px;top:40px;left:140px">
+<div class="win-bar" data-drag="building"><div class="win-dots"><div class="win-dot red" data-close="building">×</div><div class="win-dot yel" data-min="building">−</div><div class="win-dot grn" data-max="building">+</div></div><div class="win-title">ZERO ONE — /sys/agents</div></div>
+<div class="win-body wc">
+<h1>ZERO ONE <span class="gr">Building</span></h1>
+<p>38 agents · 8 floors · 1 orchestration layer.</p>
+<div class="sep"></div>
+<div class="fl"><span class="fl-l">E8 Meta</span><div class="fl-c"><span class="chip"><em>⚙️</em>JARVIS</span><span class="chip"><em>🎓</em>ONIZUKA</span><span class="chip"><em>💙</em>CORTANA</span><span class="chip"><em>🧙</em>OBIWAN</span><span class="chip"><em>🤙</em>C3PO</span></div></div>
+<div class="fl"><span class="fl-l">E7 Vision</span><div class="fl-c"><span class="chip"><em>🔥</em>PROMETHEUS</span></div></div>
+<div class="fl"><span class="fl-l">E6 Gov</span><div class="fl-c"><span class="chip"><em>🧔</em>ALFRED</span><span class="chip"><em>👻</em>GHOST</span><span class="chip"><em>🎖️</em>CHIEF</span><span class="chip"><em>👁️</em>SAURON</span><span class="chip"><em>📖</em>CODEX</span></div></div>
+<div class="fl"><span class="fl-l">E5 Forge</span><div class="fl-c"><span class="chip"><em>🎬</em>SPIELBERG</span><span class="chip"><em>🎨</em>MIYAZAKI</span><span class="chip"><em>🍎</em>STEVE</span><span class="chip"><em>🎭</em>ECHO</span></div></div>
+<div class="fl"><span class="fl-l">E4 Biz</span><div class="fl-c"><span class="chip"><em>📊</em>DWIGHT</span><span class="chip"><em>🦇</em>WAYNE</span><span class="chip"><em>🔮</em>ORACLE</span></div></div>
+<div class="fl"><span class="fl-l">E3 Growth</span><div class="fl-c"><span class="chip"><em>💰</em>BELFORT</span><span class="chip"><em>🍗</em>GUS</span><span class="chip"><em>🔭</em>HUBBLE</span></div></div>
+<div class="fl"><span class="fl-l">E2 Data</span><div class="fl-c"><span class="chip"><em>🧪</em>RICK</span><span class="chip"><em>🌀</em>ACID</span><span class="chip"><em>🚂</em>TANK</span><span class="chip"><em>🔬</em>SHELDON</span></div></div>
+<div class="fl"><span class="fl-l">E1 Tech</span><div class="fl-c"><span class="chip"><em>💊</em>NEO</span><span class="chip"><em>🛡️</em>SKYNET</span><span class="chip"><em>🏗️</em>ARCHITECT</span><span class="chip"><em>🤖</em>TARS</span><span class="chip"><em>🃏</em>JOKER</span><span class="chip"><em>🖥️</em>MONITOR</span><span class="chip"><em>📼</em>MEMENTO</span><span class="chip"><em>🏓</em>PING</span><span class="chip"><em>🔗</em>NEXUS</span></div></div>
+<div class="sep"></div>
+<div class="stats"><div class="stat"><div class="sn">38</div><div class="sl">Total</div></div><div class="stat"><div class="sn">4</div><div class="sl">Shadows</div></div><div class="stat"><div class="sn">34</div><div class="sl">On-Demand</div></div><div class="stat"><div class="sn">25</div><div class="sl">Skills</div></div></div>
+</div></div>
+
+<!-- TERMINAL -->
+<div class="window" id="win-terminal" style="width:580px;height:380px;top:90px;left:220px">
+<div class="win-bar" data-drag="terminal"><div class="win-dots"><div class="win-dot red" data-close="terminal">×</div><div class="win-dot yel" data-min="terminal">−</div><div class="win-dot grn" data-max="terminal">+</div></div><div class="win-title">Terminal — morpheus@zero-one</div></div>
+<div class="term-wrap">
+<div class="term-body" id="termOut">
+<div style="color:var(--a);white-space:pre;font-size:10px;line-height:1.2;margin-bottom:8px"> ______ ___
+|__  / / _ \
+  / / | | | |
+ / /_ | |_| |
+/____| \___/  ZERO ONE OS v4.1</div>
+<div style="color:var(--t3);margin-bottom:8px">Welcome. Type <span style="color:var(--a)">help</span> for commands.</div>
+</div>
+<div class="term-in"><span class="pr">morpheus@zero-one</span><span class="pr2">:~$ </span><input id="tIn" type="text" autocomplete="off" spellcheck="false"></div>
+</div>
+</div>
+
+<!-- CONTACT -->
+<div class="window" id="win-contact" style="width:460px;height:420px;top:80px;left:300px">
+<div class="win-bar" data-drag="contact"><div class="win-dots"><div class="win-dot red" data-close="contact">×</div><div class="win-dot yel" data-min="contact">−</div><div class="win-dot grn" data-max="contact">+</div></div><div class="win-title">Contact — /dev/connect</div></div>
+<div class="win-body wc">
+<h1>Let's <span class="gr">connect</span>.</h1>
+<p>Available for freelance, consulting, long-term partnerships. AI infrastructure, automation, full-stack dev.</p>
+<div class="sep"></div>
+<div class="cl">
+<a href="https://www.upwork.com/freelancers/paulannes" target="_blank" class="clk"><svg viewBox="0 0 24 24" fill="currentColor" style="color:var(--g)"><path d="M18.561 13.158c-1.102 0-2.135-.467-3.074-1.227l.228-1.076.008-.042c.207-1.143.849-3.06 2.839-3.06 1.492 0 2.703 1.212 2.703 2.703-.001 1.489-1.212 2.702-2.704 2.702zm0-8.14c-2.539 0-4.51 1.649-5.31 4.366-1.22-1.834-2.148-4.036-2.687-5.892H7.828v7.112c-.002 1.406-1.141 2.546-2.547 2.548-1.405-.002-2.543-1.143-2.545-2.548V3.492H0v7.112c0 2.914 2.37 5.303 5.281 5.303 2.913 0 5.283-2.389 5.283-5.303v-1.19c.529 1.107 1.182 2.229 1.974 3.221l-1.673 7.873h2.797l1.213-5.71c1.063.679 2.285 1.109 3.686 1.109 3 0 5.439-2.452 5.439-5.45 0-3-2.439-5.439-5.439-5.439z"/></svg>Upwork</a>
+<a href="https://github.com/Payoss" target="_blank" class="clk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>GitHub</a>
+<a href="https://www.linkedin.com/in/paul-annes/" target="_blank" class="clk"><svg viewBox="0 0 24 24" fill="currentColor" style="color:var(--cy)"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>LinkedIn</a>
+<a href="mailto:paul.annes.dev@gmail.com" class="clk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--y)"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>Email</a>
+</div></div></div>
+
+<!-- Start Menu -->
+<div class="start-menu" id="startMenu">
+<div class="sm-header"><h3>ZERO ONE <span style="color:var(--a)">OS</span></h3><p>Paul Annes — AI Infrastructure</p></div>
+<div class="sm-sep"></div>
+<div class="sm-item" data-open="about"><span class="smi">👤</span>About Me</div>
+<div class="sm-item" data-open="skills"><span class="smi">⚡</span>Skills</div>
+<div class="sm-item" data-open="projects"><span class="smi">📂</span>Projects</div>
+<div class="sm-item" data-open="building"><span class="smi">🏢</span>ZERO ONE Building</div>
+<div class="sm-item" data-open="terminal"><span class="smi">🖥️</span>Terminal</div>
+<div class="sm-sep"></div>
+<div class="sm-item" data-open="contact"><span class="smi">📡</span>Contact</div>
+<div class="sm-footer"><p>ZERO ONE OS v4.1 · 38 agents · 8 floors</p></div>
+</div>
+
+<!-- Context Menu -->
+<div class="ctx" id="ctxMenu">
+<div class="ctx-item" id="ctxTerm"><span class="ci">🖥️</span>Open Terminal</div>
+<div class="ctx-item" id="ctxAbout"><span class="ci">ℹ️</span>About System</div>
+<div class="ctx-sep"></div>
+<div class="ctx-item" id="ctxRefresh"><span class="ci">🔄</span>Refresh</div>
+</div>
+
+<!-- Notification -->
+<div class="notif" id="notif"><span class="ni"></span><span id="notifText"></span></div>
+
+<!-- Taskbar -->
+<div class="bar">
+<div class="bar-start" id="barStart"><span class="dot"></span>ZERO ONE</div>
+<div class="bar-sep"></div>
+<div class="bar-apps" id="barApps"></div>
+<div class="bar-r">
+<span class="ico">🔊</span>
+<span class="ico">📶</span>
+<span class="ico dt" id="barDate"></span>
+<span id="barTime"></span>
+</div>
+</div>
+
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const bootEl=$('#boot'),desktop=$('#desktop');
+const bootLines=$$('#bootLines .boot-line'),bootFill=$('#bootFill'),bootPct=$('#bootPct'),bootMsg=$('#bootMsg'),bootAscii=$('.boot-ascii');
+let bootTime=Date.now();
+
+// ═══ AUDIO CONTEXT ═══
+let audioCtx;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)()}
+function beep(freq,dur,vol=.03,type='sine'){
+try{
+initAudio();if(audioCtx.state==='suspended')audioCtx.resume();
+const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type=type;o.frequency.value=freq;g.gain.value=vol;
+o.connect(g);g.connect(audioCtx.destination);
+o.start();g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
+o.stop(audioCtx.currentTime+dur);
+}catch(e){}
+}
+function sndClick(){beep(800,.06,.02)}
+function sndOpen(){beep(600,.08,.02);setTimeout(()=>beep(900,.06,.015),60)}
+function sndClose(){beep(400,.08,.02)}
+function sndNotif(){beep(1200,.05,.02);setTimeout(()=>beep(1600,.04,.015),80)}
+function sndBoot(){beep(440,.15,.025);setTimeout(()=>beep(660,.12,.02),150);setTimeout(()=>beep(880,.2,.025),300)}
+function sndType(){beep(600+Math.random()*200,.02,.008,'square')}
+function sndError(){beep(200,.2,.03,'sawtooth')}
+
+// ═══ BOOT ═══
+let bi=0;
+function animBoot(){
+setTimeout(()=>{bootAscii.style.transition='opacity .6s';bootAscii.style.opacity='1'},100);
+setTimeout(()=>{$('.boot-bar-wrap').style.transition='opacity .3s';$('.boot-bar-wrap').style.opacity='1';bootMsg.style.transition='opacity .3s';bootMsg.style.opacity='1'},400);
+function next(){
+if(bi>=bootLines.length){
+bootFill.style.width='100%';bootPct.textContent='100%';
+bootMsg.textContent='System ready. Launching desktop...';
+sndBoot();
+setTimeout(()=>{bootEl.classList.add('off');desktop.classList.add('on');setTimeout(()=>{bootEl.style.display='none';openWin('about');notify('👤','About Me opened');setTimeout(()=>notify('💡','Double-click icons to explore'),3000)},300)},700);
+return;
+}
+const l=bootLines[bi];l.style.transition='opacity .15s,transform .15s';l.style.opacity='1';l.style.transform='translateX(0)';
+const pct=Math.round((bi+1)/bootLines.length*95);
+bootFill.style.width=pct+'%';bootPct.textContent=pct+'%';
+beep(300+bi*40,.03,.01);
+bi++;setTimeout(next,80+Math.random()*60);
+}
+setTimeout(next,600);
+}
+animBoot();
+
+// ═══ WALLPAPER PARTICLES ═══
+const wc=$('#wpC'),wx=wc.getContext('2d');let wps=[];const WN=70;
+function wr(){wc.width=innerWidth;wc.height=innerHeight}
+class WP{constructor(){this.x=Math.random()*wc.width;this.y=Math.random()*wc.height;this.vx=(Math.random()-.5)*.12;this.vy=(Math.random()-.5)*.12;this.r=Math.random()+.3;this.a=Math.random()*.15+.04}
+update(){this.x+=this.vx;this.y+=this.vy;if(this.x<0)this.x=wc.width;if(this.x>wc.width)this.x=0;if(this.y<0)this.y=wc.height;if(this.y>wc.height)this.y=0}
+draw(){wx.beginPath();wx.arc(this.x,this.y,this.r,0,Math.PI*2);wx.fillStyle=`rgba(124,92,252,${this.a})`;wx.fill()}}
+function wInit(){wps=[];for(let i=0;i<WN;i++)wps.push(new WP)}
+function wDraw(){wx.clearRect(0,0,wc.width,wc.height);for(let i=0;i<wps.length;i++){wps[i].update();wps[i].draw();for(let j=i+1;j<wps.length;j++){const dx=wps[i].x-wps[j].x,dy=wps[i].y-wps[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<90){wx.beginPath();wx.moveTo(wps[i].x,wps[i].y);wx.lineTo(wps[j].x,wps[j].y);wx.strokeStyle=`rgba(124,92,252,${(1-d/90)*.05})`;wx.lineWidth=.3;wx.stroke()}}}requestAnimationFrame(wDraw)}
+wr();wInit();wDraw();window.addEventListener('resize',()=>{wr();wInit()});
+
+// ═══ WINDOW MANAGEMENT ═══
+let zI=10,focused=null;const openWins=new Set();
+const names={about:'👤 About',skills:'⚡ Skills',projects:'📂 Projects',building:'🏢 ZERO ONE',terminal:'🖥️ Terminal',contact:'📡 Contact'};
+
+function openWin(id){
+const w=$('#win-'+id);if(!w)return;
+if(w.classList.contains('open')&&!w.classList.contains('minimizing')){focusWin(id);return}
+w.classList.remove('minimizing');w.style.display='';w.classList.add('open');
+// Smart position: center on screen if first open
+if(!w.dataset.opened){
+const vw=innerWidth,vh=innerHeight-44;
+const ww=Math.min(parseInt(w.style.width)||500,vw-20);
+const wh=Math.min(parseInt(w.style.height)||400,vh-20);
+w.style.width=ww+'px';w.style.height=wh+'px';
+w.style.left=Math.max(10,Math.floor((vw-ww)/2+((openWins.size%3)-1)*40))+'px';
+w.style.top=Math.max(10,Math.floor((vh-wh)/2+((openWins.size%3)-1)*30))+'px';
+w.dataset.opened='1';
+}
+focusWin(id);openWins.add(id);updateBar();sndOpen();
+}
+function closeWin(id){const w=$('#win-'+id);if(!w)return;w.classList.remove('open','focused','maximized');openWins.delete(id);updateBar();sndClose()}
+function minWin(id){const w=$('#win-'+id);if(!w)return;w.classList.add('minimizing');setTimeout(()=>{w.classList.remove('open','focused');w.classList.remove('minimizing')},300);sndClose()
+// Keep in openWins so taskbar shows it
+}
+function maxWin(id){const w=$('#win-'+id);if(!w)return;w.classList.toggle('maximized');focusWin(id);sndClick()}
+function focusWin(id){$$('.window').forEach(w=>w.classList.remove('focused'));const w=$('#win-'+id);if(!w)return;zI++;w.style.zIndex=zI;w.classList.add('focused');focused=id;updateBar();if(id==='terminal')setTimeout(()=>$('#tIn').focus(),50)}
+
+// Event delegation for dots
+document.addEventListener('click',e=>{
+const cl=e.target.dataset.close;if(cl){closeWin(cl);return}
+const mn=e.target.dataset.min;if(mn){minWin(mn);return}
+const mx=e.target.dataset.max;if(mx){maxWin(mx);return}
+const op=e.target.closest('[data-open]');if(op){openWin(op.dataset.open);$('#startMenu').classList.remove('open');return}
+});
+
+// ═══ DRAGGING ═══
+let dg=null,dx=0,dy=0;
+document.addEventListener('mousedown',e=>{
+const b=e.target.closest('.win-bar');
+if(!b||e.target.classList.contains('win-dot'))return;
+const id=b.dataset.drag,w=$('#win-'+id);if(!w||w.classList.contains('maximized'))return;
+dg=w;focusWin(id);const r=w.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;e.preventDefault();
+});
+document.addEventListener('mousemove',e=>{if(!dg)return;dg.style.left=(e.clientX-dx)+'px';dg.style.top=(e.clientY-dy)+'px'});
+document.addEventListener('mouseup',()=>{dg=null});
+// Touch
+document.addEventListener('touchstart',e=>{const b=e.target.closest('.win-bar');if(!b||e.target.classList.contains('win-dot'))return;const id=b.dataset.drag,w=$('#win-'+id);if(!w)return;dg=w;focusWin(id);const r=w.getBoundingClientRect(),t=e.touches[0];dx=t.clientX-r.left;dy=t.clientY-r.top},{passive:true});
+document.addEventListener('touchmove',e=>{if(!dg)return;const t=e.touches[0];dg.style.left=(t.clientX-dx)+'px';dg.style.top=(t.clientY-dy)+'px'},{passive:true});
+document.addEventListener('touchend',()=>{dg=null});
+// Double click title bar = maximize
+document.addEventListener('dblclick',e=>{const b=e.target.closest('.win-bar');if(!b)return;const id=b.dataset.drag;if(id)maxWin(id)});
+// Focus on window click
+document.addEventListener('mousedown',e=>{const w=e.target.closest('.window');if(w){const id=w.id.replace('win-','');focusWin(id)}});
+
+// ═══ DESKTOP ICONS ═══
+let selectedIcon=null;
+$$('.icon').forEach(ic=>{
+ic.addEventListener('click',()=>{$$('.icon').forEach(i=>i.classList.remove('selected'));ic.classList.add('selected');selectedIcon=ic;sndClick()});
+ic.addEventListener('dblclick',()=>{const id=ic.dataset.win;if(id){openWin(id);notify(ic.querySelector('.ic').textContent,names[id]?.split(' ').slice(1).join(' ')+' opened')}});
+});
+
+// ═══ TASKBAR ═══
+function updateBar(){
+const tb=$('#barApps');tb.innerHTML='';
+openWins.forEach(id=>{
+const el=document.createElement('div');
+el.className='bar-app'+(focused===id?' active':'');
+el.textContent=names[id]||id;
+el.onclick=()=>{const w=$('#win-'+id);if(!w.classList.contains('open')){openWin(id)}else if(focused===id){minWin(id)}else{focusWin(id)}};
+tb.appendChild(el);
+});
+}
+
+// ═══ START MENU ═══
+$('#barStart').addEventListener('click',e=>{e.stopPropagation();$('#startMenu').classList.toggle('open');$('#ctxMenu').classList.remove('open');sndClick()});
+document.addEventListener('click',e=>{if(!e.target.closest('.start-menu')&&!e.target.closest('.bar-start'))$('#startMenu').classList.remove('open');if(!e.target.closest('.ctx'))$('#ctxMenu').classList.remove('open')});
+
+// ═══ CONTEXT MENU ═══
+$('#icons').addEventListener('contextmenu',e=>{e.preventDefault();const ctx=$('#ctxMenu');
+let cx=e.clientX,cy=e.clientY;
+if(cx+210>innerWidth)cx=innerWidth-210;
+if(cy+150>innerHeight)cy=innerHeight-150;
+ctx.style.left=cx+'px';ctx.style.top=cy+'px';ctx.classList.add('open');$('#startMenu').classList.remove('open')});
+$('#ctxTerm').onclick=()=>{openWin('terminal');$('#ctxMenu').classList.remove('open')};
+$('#ctxAbout').onclick=()=>{openWin('about');$('#ctxMenu').classList.remove('open')};
+$('#ctxRefresh').onclick=()=>{$('#ctxMenu').classList.remove('open');location.reload()};
+
+// ═══ CLOCK ═══
+function clock(){
+const d=new Date();
+$('#barTime').textContent=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const dateEl=$('#barDate');if(dateEl)dateEl.textContent=d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+}
+clock();setInterval(clock,10000);
+
+// ═══ NOTIFICATION ═══
+let notifTimer;
+function notify(icon,text){
+$('#notif .ni').textContent=icon;$('#notifText').textContent=text;
+$('#notif').classList.add('show');sndNotif();
+clearTimeout(notifTimer);notifTimer=setTimeout(()=>$('#notif').classList.remove('show'),2500);
+}
+
+// ═══ TERMINAL ═══
+const tIn=$('#tIn'),tOut=$('#termOut');
+let cmdHistory=[],histIdx=-1;
+const bootT=Date.now();
+
+const cmds={
+help:()=>'<span style="color:var(--cy)">Available commands:</span>\n  help      — this message\n  about     — who am I\n  skills    — tech stack\n  projects  — shipped work\n  agents    — ZERO ONE roster\n  status    — system info\n  neofetch  — system summary\n  uptime    — time since boot\n  ls        — list files\n  cat FILE  — read file\n  matrix    — enter the matrix\n  clear     — clear screen\n  <span style="color:var(--t4)">Try: sudo hire paul</span>',
+about:()=>'<span style="color:var(--a)">Paul Annes</span> — AI Infrastructure Architect\nLyon, France | Master Big Data & AI\nI build autonomous AI systems. 38 agents. 24/7.',
+skills:()=>'<span style="color:var(--a)">Stack:</span> Python · TypeScript · React · Next.js\n<span style="color:var(--a)">AI:</span> Claude API · RAG · MCP · Agents · CoT\n<span style="color:var(--a)">Infra:</span> Hetzner · Docker · Linux · PostgreSQL\n<span style="color:var(--a)">Tools:</span> n8n · Make · Supabase · FalkorDB',
+projects:()=>'<span style="color:var(--g)">[1]</span> Morpheus ZERO ONE — 38 agents, 8 floors, 24/7\n<span style="color:var(--g)">[2]</span> Notomai — Legal AI SaaS, &lt;30s generation\n<span style="color:var(--g)">[3]</span> mybuilding.dev — Freelance CRM + Chrome Ext',
+agents:()=>'<span style="color:var(--a)">Shadows:</span> LOKI · KRONOS · THOTH · HERMES\n<span style="color:var(--a)">E1 Tech:</span> NEO · SKYNET · ARCHITECT · TARS + 5\n<span style="color:var(--a)">E2 Data:</span> RICK · ACID · TANK · SHELDON\n<span style="color:var(--a)">E3-E8:</span>  BELFORT · WAYNE · SPIELBERG · JARVIS + 14\n<span style="color:var(--cy)">Total: 38 agents across 8 floors</span>',
+status:()=>{const up=Math.floor((Date.now()-bootT)/1000);const m=Math.floor(up/60),s=up%60;return `<span style="color:var(--a)">ZERO ONE OS</span> v4.1\nAgents: <span style="color:var(--g)">38/38 online</span>\nFloors: <span style="color:var(--g)">8/8 operational</span>\nSkills: 25 | Memory: 5302 events\nGraph: 130+ nodes · 600+ edges\nUptime: ${m}m ${s}s`},
+neofetch:()=>`<span style="color:var(--a)"> ______ ___</span>    <span style="color:var(--cy)">morpheus@zero-one</span>\n<span style="color:var(--a)">|__  / / _ \\</span>   ────────────────\n<span style="color:var(--a)">  / / | | | |</span>  <span style="color:var(--a)">OS:</span> ZERO ONE v4.1\n<span style="color:var(--a)"> / /_ | |_| |</span>  <span style="color:var(--a)">Host:</span> Paul Annes\n<span style="color:var(--a)">/____| \\___/</span>   <span style="color:var(--a)">Kernel:</span> AI Orchestration\n               <span style="color:var(--a)">Agents:</span> 38 (4 shadow)\n               <span style="color:var(--a)">Floors:</span> 8\n               <span style="color:var(--a)">Skills:</span> 25\n               <span style="color:var(--a)">Infra:</span> Hetzner CAX11\n               <span style="color:var(--a)">Stack:</span> Python · TS · Claude\n               <span style="color:var(--a)">Memory:</span> 5302 events\n               <span style="color:var(--a)">DB:</span> PostgreSQL + FalkorDB`,
+uptime:()=>{const up=Math.floor((Date.now()-bootT)/1000);const m=Math.floor(up/60),s=up%60;return `up ${m} minutes, ${s} seconds`},
+ls:()=>'<span style="color:var(--cy)">about.md</span>  <span style="color:var(--cy)">skills.json</span>  <span style="color:var(--g)">projects/</span>  <span style="color:var(--g)">agents/</span>  <span style="color:var(--cy)">contact.md</span>  <span style="color:var(--cy)">README.md</span>',
+clear:()=>'__CLEAR__',
+matrix:()=>'__MATRIX__',
+'sudo hire paul':()=>'<span style="color:var(--g)">✓ Excellent choice.</span>\n<span style="color:var(--a)">→ paul.annes.dev@gmail.com</span>\n<span style="color:var(--a)">→ upwork.com/freelancers/paulannes</span>\nLet\'s build something extraordinary.',
+'rm -rf /':()=>'__CRASH__',
+hack:()=>'__HACK__',
+};
+
+function esc(s){const d=document.createElement('span');d.textContent=s;return d.innerHTML}
+function termExec(cmd){
+const pr=document.createElement('div');
+pr.innerHTML=`<span style="color:var(--g)">morpheus@zero-one</span><span style="color:var(--a)">:~$ </span>${esc(cmd)}`;
+tOut.appendChild(pr);
+
+// cat command
+if(cmd.startsWith('cat ')){
+const file=cmd.slice(4).trim();
+const files={
+'about.md':'# Paul Annes\nAI Infrastructure Architect · Lyon, France\nMaster Big Data & AI · 38 agents · 24/7 systems',
+'skills.json':'{"ai":["Claude","RAG","MCP"],"stack":["Python","TypeScript","React"],"infra":["Hetzner","Docker","PostgreSQL"]}',
+'contact.md':'Email: paul.annes.dev@gmail.com\nUpwork: /freelancers/paulannes\nGitHub: /Payoss\nLinkedIn: /paul-annes',
+'README.md':'# ZERO ONE OS v4.1\n38 AI agents. 8 floors. Self-healing.\nType "help" for available commands.'
+};
+const content=files[file];
+if(content){addTermLine(content.replace(/\n/g,'<br>'),'var(--t2)');return}
+addTermLine(`cat: ${file}: No such file`,'var(--r)');sndError();return;
+}
+
+const fn=cmds[cmd];
+if(fn){
+const r=fn();
+if(r==='__CLEAR__'){tOut.innerHTML='';return}
+if(r==='__MATRIX__'){startMatrix();return}
+if(r==='__CRASH__'){crashScreen();return}
+if(r==='__HACK__'){hackAnim();return}
+r.split('\n').forEach(l=>{addTermLine(l)});
+}else{
+addTermLine(`zsh: command not found: ${cmd}`,'var(--r)');sndError();
+}
+}
+
+function addTermLine(html,color){
+const el=document.createElement('div');
+if(color)el.style.color=color;
+el.innerHTML=html;
+el.style.whiteSpace='pre-wrap';
+tOut.appendChild(el);
+tOut.scrollTop=tOut.scrollHeight;
+}
+
+tIn.addEventListener('keydown',e=>{
+if(e.key==='Enter'){
+const cmd=tIn.value.trim();tIn.value='';if(!cmd)return;
+cmdHistory.push(cmd);histIdx=cmdHistory.length;
+termExec(cmd);
+}else if(e.key==='ArrowUp'){
+e.preventDefault();if(histIdx>0){histIdx--;tIn.value=cmdHistory[histIdx]}
+}else if(e.key==='ArrowDown'){
+e.preventDefault();if(histIdx<cmdHistory.length-1){histIdx++;tIn.value=cmdHistory[histIdx]}else{histIdx=cmdHistory.length;tIn.value=''}
+}else{sndType()}
+});
+
+$('#win-terminal').addEventListener('click',()=>tIn.focus());
+
+// ═══ MATRIX RAIN ═══
+function startMatrix(){
+const mx=$('#matrix'),mc=$('#mxCanvas'),mctx=mc.getContext('2d');
+mc.width=innerWidth;mc.height=innerHeight;
+mx.classList.add('on');
+const cols=Math.floor(mc.width/14);const drops=Array(cols).fill(1);
+const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()ゼロワン';
+let frames=0;
+function draw(){
+mctx.fillStyle='rgba(0,0,0,.05)';mctx.fillRect(0,0,mc.width,mc.height);
+mctx.fillStyle='#0f0';mctx.font='13px var(--fm)';
+for(let i=0;i<drops.length;i++){
+const t=chars[Math.floor(Math.random()*chars.length)];
+mctx.fillText(t,i*14,drops[i]*14);
+if(drops[i]*14>mc.height&&Math.random()>.975)drops[i]=0;
+drops[i]++;
+}
+frames++;
+if(frames>300){mx.classList.remove('on');return}
+requestAnimationFrame(draw);
+}
+draw();
+addTermLine('Entering the Matrix... (auto-exit in 5s)','var(--g)');
+}
+
+// ═══ CRASH SCREEN ═══
+function crashScreen(){
+sndError();
+const d=document.createElement('div');
+d.style.cssText='position:fixed;inset:0;background:#0000cc;z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center;font-family:var(--fm);color:#fff;padding:40px;text-align:center';
+d.innerHTML=`<div style="font-size:20px;margin-bottom:20px">:( ZERO ONE OS</div><div style="font-size:14px;color:#ccc;margin-bottom:10px">Your system ran into a problem (just kidding).</div><div style="font-size:12px;color:#999">Stop code: NICE_TRY_HACKER</div><div style="font-size:11px;color:#666;margin-top:20px">Rebooting in 3 seconds...</div>`;
+document.body.appendChild(d);
+setTimeout(()=>{d.remove();addTermLine('Nice try. System intact. 😏','var(--y)')},3000);
+}
+
+// ═══ HACK ANIMATION ═══
+function hackAnim(){
+const lines=['Accessing mainframe...','Bypassing firewall ████████ 100%','Decrypting keys... AES-256-GCM','Injecting payload into /sys/agents','Establishing reverse shell...','...','Access denied. LOKI detected the intrusion.','😈 LOKI: "Nice try. I was watching."'];
+let i=0;
+function next(){
+if(i>=lines.length)return;
+addTermLine(lines[i],i>=lines.length-2?'var(--y)':'var(--g)');
+beep(200+Math.random()*400,.05,.01,'square');
+i++;setTimeout(next,400+Math.random()*300);
+}
+next();
+}
+
+// ═══ ALT+TAB WINDOW CYCLING ═══
+document.addEventListener('keydown',e=>{
+if(e.altKey&&e.key==='Tab'){
+e.preventDefault();
+const wins=[...openWins];if(wins.length<2)return;
+const idx=wins.indexOf(focused);
+const next=wins[(idx+1)%wins.length];
+const w=$('#win-'+next);
+if(!w.classList.contains('open'))openWin(next);else focusWin(next);
+}
+});
+
+// ═══ KONAMI CODE → MATRIX ═══
+const konami=[38,38,40,40,37,39,37,39,66,65];let ki=0;
+document.addEventListener('keydown',e=>{
+if(e.keyCode===konami[ki]){ki++;if(ki===konami.length){ki=0;startMatrix();notify('🟢','Konami code activated!')}}else{ki=0}
+});
+
+// ═══ CHIP PULSE ═══
+setInterval(()=>{const ch=$$('.chip');if(!ch.length)return;const c=ch[Math.floor(Math.random()*ch.length)];c.style.boxShadow='0 0 18px rgba(124,92,252,.5)';c.style.transition='box-shadow .15s';setTimeout(()=>{c.style.boxShadow='';c.style.transition='box-shadow .4s'},400)},600);
+
+// ═══ AUTO OPEN ABOUT AFTER BOOT ═══
+// (handled in boot completion)
+
+})();
+</script>
+</body>
+</html>
